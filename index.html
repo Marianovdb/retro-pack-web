@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Retro Pack: 6 juegos arcade</title>
+<meta name="description" content="6 juegos arcade retro en una sola app, sin anuncios y sin internet. Probá la demo gratis en el navegador.">
+<meta property="og:title" content="Retro Pack: 6 juegos arcade">
+<meta property="og:description" content="6 juegos arcade retro en una sola app, sin anuncios y sin internet.">
+<meta property="og:image" content="img/destacada.jpg">
+<meta name="theme-color" content="#0b0d1a">
+<link rel="icon" href="img/icono.png">
+<!-- The page of the web demo, made by tools/demo.js from this file: DATA
+     gets each language's Google Play title, short text, trailer and shots -->
+<style>
+  @font-face { font-family: "Fredoka"; src: url("fonts/fredoka.woff2") format("woff2"); font-weight: 300 700; font-display: swap; }
+  @font-face { font-family: "Baloo 2"; src: url("fonts/baloo2.woff2") format("woff2"); font-weight: 400 800; font-display: swap;
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F; }
+  @font-face { font-family: "Baloo 2"; src: url("fonts/baloo2-ext.woff2") format("woff2"); font-weight: 400 800; font-display: swap;
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+1E00-1E9F; }
+  :root {
+    --bg: #0b0d1a; --panel: #151a33; --line: #2a3260; --text: #eef1ff; --soft: #aab3dd;
+    --gold: #ffc21f; --gold2: #ffe680; --goldDark: #8a5a00; --pink: #ff6ad8; --cyan: #4fe3ff;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); color: var(--text); font-family: "Fredoka", system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+  html.own { font-family: "Baloo 2", system-ui, sans-serif; }
+  body { margin: 0; overflow-x: hidden; }
+  a { color: inherit; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+
+  /* top bar */
+  header { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 16px 0; }
+  header img { width: 44px; height: 44px; border-radius: 12px; box-shadow: 0 4px 14px #0008; }
+  header b { font-size: 22px; letter-spacing: 1px; }
+  header select { margin-left: auto; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
+    font: inherit; font-size: 15px; padding: 8px 10px; }
+
+  /* hero: the feature graphic behind, blurred */
+  .hero { position: relative; overflow: hidden; padding-bottom: 56px; }
+  .hero::before { content: ""; position: absolute; inset: -60px; background: url("img/destacada.jpg") center / cover;
+    filter: blur(28px) brightness(.38) saturate(1.35); }
+  .hero::after { content: ""; position: absolute; inset: 0;
+    background: radial-gradient(ellipse 70% 60% at 50% 0%, #ff6ad833, transparent 70%), linear-gradient(transparent 55%, var(--bg)); }
+  .hero .wrap { position: relative; z-index: 1; }
+  .hero-body { display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; padding-top: 28px; }
+  h1 { font-size: clamp(34px, 5.2vw, 58px); line-height: 1.05; margin: 0 0 16px; text-shadow: 0 4px 0 #0008, 0 0 30px #0009; }
+  .lead { font-size: 19px; line-height: 1.45; color: #dfe4ff; margin: 0 0 22px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 26px; padding: 0; list-style: none; }
+  .chips li { font-size: 15px; font-weight: 600; padding: 5px 14px; border-radius: 30px; color: #1a1206;
+    background: linear-gradient(var(--gold2), var(--gold)); box-shadow: 0 3px 0 var(--goldDark); }
+  .ctas { display: flex; flex-wrap: wrap; gap: 14px; }
+  .btn { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; border-radius: 16px; padding: 14px 24px;
+    font-weight: 700; font-size: 20px; transition: transform .12s, filter .12s; }
+  .btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
+  .btn:active { transform: translateY(2px); }
+  .btn svg { width: 26px; height: 26px; flex: none; }
+  .btn small { display: block; font-size: 13px; font-weight: 500; opacity: .8; }
+  .play { color: #1a1206; background: linear-gradient(var(--gold2), var(--gold)); box-shadow: 0 5px 0 var(--goldDark), 0 10px 30px #ffc21f44; }
+  .store { color: #fff; background: #10142a; border: 2px solid #ffffff33; box-shadow: 0 5px 0 #000a; }
+  .shot-hero { width: 100%; border-radius: 18px; display: block; aspect-ratio: 16 / 9; object-fit: cover; background: var(--panel);
+    box-shadow: 0 0 0 4px var(--pink), 0 0 50px #ff6ad866, 0 24px 60px #000c; }
+  .note { margin: 18px 0 0; font-size: 15px; color: var(--soft); line-height: 1.45; }
+
+  section { padding: 30px 0; }
+  h2 { font-size: 28px; margin: 0 0 16px; }
+  h2 span { color: var(--gold); }
+
+  /* the trailer: the YouTube player loads on tap (no cookies before that) */
+  .video { position: relative; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #000 center / cover;
+    box-shadow: 0 0 0 3px var(--line), 0 20px 50px #000a; cursor: pointer; border: 0; padding: 0; width: 100%; display: block; }
+  .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .video .pb { position: absolute; left: 50%; top: 50%; width: 88px; height: 88px; margin: -44px; border-radius: 50%;
+    background: linear-gradient(var(--gold2), var(--gold)); box-shadow: 0 6px 0 var(--goldDark), 0 0 40px #ffc21f88; display: grid; place-items: center; }
+  .video .pb svg { width: 40px; height: 40px; margin-left: 6px; }
+
+  /* the screenshots, side by side */
+  .gallery { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 6px 2px 16px; -webkit-overflow-scrolling: touch; }
+  .gallery img { flex: none; width: min(78vw, 520px); aspect-ratio: 16 / 9; border-radius: 14px; scroll-snap-align: start;
+    background: var(--panel); box-shadow: 0 10px 30px #0009; cursor: zoom-in; }
+  @media (min-width: 821px) {
+    .gallery { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; }
+    .gallery img { width: 100%; }
+  }
+  .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .keys div { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; color: var(--soft); font-size: 16px; }
+  .keys kbd { display: inline-block; min-width: 30px; text-align: center; font: inherit; font-weight: 600; color: var(--text);
+    background: #232a52; border: 1px solid #3b4580; border-bottom-width: 3px; border-radius: 7px; padding: 1px 8px; margin: 0 2px; }
+  .final { text-align: center; padding: 40px 0 30px; }
+  .final .ctas { justify-content: center; }
+  footer { border-top: 1px solid var(--line); padding: 22px 0 40px; color: var(--soft); font-size: 14px; display: flex; flex-wrap: wrap; gap: 8px 22px; }
+
+  /* a screenshot big */
+  #zoom { position: fixed; inset: 0; z-index: 10; background: #000d; display: none; place-items: center; padding: 16px; cursor: zoom-out; }
+  #zoom.on { display: grid; }
+  #zoom img { max-width: 100%; max-height: 100%; border-radius: 12px; }
+
+  @media (max-width: 820px) {
+    .hero-body { grid-template-columns: 1fr; gap: 26px; padding-top: 8px; }
+    .shot-hero { order: -1; }
+    .lead { font-size: 17px; }
+    .btn { flex: 1 1 100%; justify-content: center; }
+    header b { font-size: 19px; }
+  }
+</style>
+</head>
+<body>
+<div class="hero">
+  <div class="wrap">
+    <header>
+      <img src="img/icono.png" alt="">
+      <b>Retro Pack</b>
+      <select id="lang" aria-label="Idioma"></select>
+    </header>
+    <div class="hero-body">
+      <div>
+        <h1 id="pitch"></h1>
+        <p class="lead" id="short"></p>
+        <ul class="chips" id="chips"></ul>
+        <div class="ctas">
+          <a class="btn play" href="jugar/">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg>
+            <span><span data-k="play"></span><small data-k="playSub"></small></span>
+          </a>
+          <a class="btn store" id="store" href="https://play.google.com/store/apps/details?id=retro.pack" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24"><path fill="#4fe3a0" d="M4 2.6 13.6 12 4 21.4c-.4-.2-.6-.6-.6-1.1V3.7c0-.5.2-.9.6-1.1z"/><path fill="#ffc21f" d="m16.8 8.8 3.3 1.9c.9.5.9 2.1 0 2.6l-3.3 1.9L13.6 12z"/><path fill="#ff5a6e" d="M13.6 12 16.8 15.2 5.3 21.7c-.5.3-1 .2-1.3-.3z"/><path fill="#4fa8ff" d="M4 2.6c.3-.5.8-.6 1.3-.3l11.5 6.5L13.6 12z"/></svg>
+            <span><small data-k="storeSub"></small>Google Play</span>
+          </a>
+        </div>
+        <p class="note" data-k="demo"></p>
+      </div>
+      <img class="shot-hero" id="heroShot" alt="">
+    </div>
+  </div>
+</div>
+
+<main class="wrap">
+  <section>
+    <h2 data-k="trailer"></h2>
+    <button class="video" id="video" aria-label="Play">
+      <span class="pb"><svg viewBox="0 0 24 24" fill="#1a1206"><path d="M7 4.5v15l12.5-7.5z"/></svg></span>
+    </button>
+  </section>
+  <section>
+    <h2 data-k="shots"></h2>
+    <div class="gallery" id="gallery"></div>
+  </section>
+  <section>
+    <h2 data-k="how"></h2>
+    <div class="keys">
+      <div><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> · <span data-k="move"></span></div>
+      <div><kbd>X</kbd> <kbd>Z</kbd> · <span data-k="ab"></span></div>
+      <div><kbd>Enter</kbd> · START</div>
+      <div data-k="touch"></div>
+    </div>
+  </section>
+  <div class="final">
+    <div class="ctas">
+      <a class="btn play" href="jugar/"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12.5-7.5z"/></svg><span data-k="play"></span></a>
+      <a class="btn store" href="https://play.google.com/store/apps/details?id=retro.pack" target="_blank" rel="noopener"><span data-k="storeSub"></span>&nbsp;Google Play</a>
+    </div>
+  </div>
+  <footer>
+    <span>© Retro Pack</span>
+    <a href="https://marianovdb.github.io/retro-pack-privacidad/" data-k="privacy"></a>
+  </footer>
+</main>
+<div id="zoom"><img alt=""></div>
+
+<script>
+// from tools/demo.js: each language's Google Play title, short text, trailer and shots
+const DATA = {"es":{"title":"Retro Pack: 6 juegos arcade","short":"6 juegos arcade retro en uno, sin anuncios y sin internet. Naves, tanques y más.","lead":"Ni un anuncio, ni videos para seguir jugando, ni pantallas de espera. Instalás y jugás, offline, donde quieras.","video":"apZ6Q8E4RAM","shots":["1.jpg","2.jpg","3.jpg","4.jpg","5.jpg","6.jpg","7.jpg"]},"en":{"title":"Retro Pack: 6 arcade games","short":"6 retro arcade games in one, with no ads and no internet needed. Ships, tanks…","lead":"Not a single ad, no videos to keep playing, no waiting screens. Install it and play, offline, anywhere.","video":"Isp6_uC-l4M","shots":["1.jpg","2.jpg","3.jpg","4.jpg","5.jpg","6.jpg","7.jpg"]},"pt":{"title":"Retro Pack: 6 jogos arcade","short":"6 jogos arcade retrô em um, sem anúncios e sem internet. Naves, tanques e mais.","lead":"Nenhum anúncio, nenhum vídeo para continuar jogando, nenhuma tela de espera. Instale e jogue, offline, onde quiser.","video":"k_A6gHbVvMY","shots":["1.jpg","2.jpg","3.jpg","4.jpg","5.jpg","6.jpg","7.jpg"]},"fr":{"title":"Retro Pack : 6 jeux d'arcade","short":"6 jeux d'arcade rétro en un, sans pub et sans internet. Vaisseaux, tanks…","lead":"Aucune pub, aucune vidéo pour continuer à jouer, aucun écran d'attente. Installez et jouez, hors ligne, où vous voulez.","video":"jiL08hGg6Is","shots":["1.jpg","2.jpg","3.jpg","4.jpg","5.jpg","6.jpg","7.jpg"]},"it":{"title":"Retro Pack: 6 giochi arcade","short":"6 giochi arcade retrò in uno, senza pubblicità e senza internet. Astronavi…","lead":"Nessuna pubblicità, nessun video per continuare a giocare, nessuna schermata d'attesa. Installa e gioca, offline, dove vuoi.","video":"pAr282M1P_4","shots":["1.jpg","2.jpg","3.jpg","4.jpg","5.jpg","6.jpg","7.jpg"]},"de":{"title":"Retro Pack: 6 Arcade-Spiele","short":"6 Retro-Arcade-Spiele in einem, ohne Werbung und offline. Raumschiffe, Panzer…","lead":"Keine einzige Werbung, keine Videos zum Weiterspielen, keine Wartebildschirme. Installieren und spielen, offline, überall.","video":"erQG6Jurdd0","shots":["1.jpg","2.jpg","3.jpg","4.jpg","5.jpg","6.jpg","7.jpg"]},"nl":{"title":"Retro Pack: 6 arcadespellen","short":"6 retro arcadespellen in één, zonder advertenties en offline. Ruimteschepen…","lead":"Geen enkele advertentie, geen video's om verder te spelen, geen wachtschermen. Installeren en spelen, offline, overal.","video":"gRc1yPrMx64","shots":["1.jpg","2.jpg","3.jpg","4.jpg","5.jpg","6.jpg","7.jpg"]},"pl":{"title":"Retro Pack: 6 gier arcade","short":"6 gier arcade retro w jednej, bez reklam i internetu. Statki, czołgi i więcej.","lead":"Ani jednej reklamy, żadnych filmów, by grać dalej, żadnych ekranów oczekiwania. Zainstaluj i graj, offline, gdzie chcesz.","video":"UxGPJMhIqI8","shots":["1.jpg","2.jpg","3.jpg","4.jpg","5.jpg","6.jpg","7.jpg"]},"tr":{"title":"Retro Pack: 6 arcade oyunu","short":"6 retro arcade oyunu bir arada, reklamsız ve internetsiz. Uzay gemisi, tank…","lead":"Tek bir reklam yok, devam etmek için video yok, bekleme ekranı yok. Yükle ve oyna; çevrimdışı, istediğin yerde.","video":"-gqx8sUDRWs","shots":["1.jpg","2.jpg","3.jpg","4.jpg","5.jpg","6.jpg","7.jpg"]},"id":{"title":"Retro Pack: 6 game arcade","short":"6 game arcade retro dalam satu, tanpa iklan dan offline. Pesawat, tank, dll.","lead":"Tidak ada iklan sama sekali, tidak ada video untuk lanjut main, tidak ada layar tunggu. Pasang dan main, offline, di mana saja.","video":"ziohoQpGONM","shots":["1.jpg","2.jpg","3.jpg","4.jpg","5.jpg","6.jpg","7.jpg"]},"ro":{"title":"Retro Pack: 6 jocuri arcade","short":"6 jocuri arcade retro într-unul, fără reclame și fără internet. Nave, tancuri…","lead":"Nicio reclamă, niciun video ca să joci mai departe, niciun ecran de așteptare. Instalezi și joci, offline, oriunde.","video":"UabkM9lYU78","shots":["1.jpg","2.jpg","3.jpg","4.jpg","5.jpg","6.jpg","7.jpg"]},"sv":{"title":"Retro Pack: 6 arkadspel","short":"6 retro arkadspel i ett, utan reklam och utan internet. Rymdskepp, stridsvagnar…","lead":"Inte en enda annons, inga videor för att spela vidare, inga väntskärmar. Installera och spela, offline, var som helst.","video":"Sx74BPAlLEY","shots":["1.jpg","2.jpg","3.jpg","4.jpg","5.jpg","6.jpg","7.jpg"]}};
+const NAMES = { es: "Español", en: "English", pt: "Português", fr: "Français", it: "Italiano", de: "Deutsch", nl: "Nederlands", pl: "Polski", tr: "Türkçe", id: "Indonesia", ro: "Română", sv: "Svenska" };
+// the page's own texts. pitch: the headline and the selling points of the Play screenshots
+const TXT = {
+  es: { pitch: ["6 juegos arcade retro en una sola app", "Sin anuncios", "Sin internet", "120 niveles", "Control Bluetooth"],
+    play: "Jugar gratis", playSub: "en el navegador, sin instalar", storeSub: "Disponible en",
+    demo: "La demo trae los 5 primeros niveles de cada juego. La app para Android trae los 120 niveles y el modo hardcore, sin anuncios y sin internet.",
+    trailer: "Tráiler", shots: "Capturas", how: "Cómo se juega", move: "moverse", ab: "botones A y B",
+    touch: "En el celular: cruz y botones en la pantalla, con el celular acostado", privacy: "Privacidad" },
+  en: { pitch: ["6 retro arcade games in one app", "No ads", "No internet needed", "120 levels", "Bluetooth controller"],
+    play: "Play free", playSub: "in your browser, nothing to install", storeSub: "Get it on",
+    demo: "The demo has the first 5 levels of each game. The Android app has all 120 levels and hardcore mode, with no ads and no internet needed.",
+    trailer: "Trailer", shots: "Screenshots", how: "How to play", move: "move", ab: "A and B buttons",
+    touch: "On a phone: on-screen pad and buttons, with the phone held sideways", privacy: "Privacy" },
+  pt: { pitch: ["6 jogos arcade retrô em um só app", "Sem anúncios", "Sem internet", "120 níveis", "Controle Bluetooth"],
+    play: "Jogar grátis", playSub: "no navegador, sem instalar", storeSub: "Disponível no",
+    demo: "A demo tem os 5 primeiros níveis de cada jogo. O app para Android tem os 120 níveis e o modo hardcore, sem anúncios e sem internet.",
+    trailer: "Trailer", shots: "Capturas de tela", how: "Como jogar", move: "mover", ab: "botões A e B",
+    touch: "No celular: direcional e botões na tela, com o celular deitado", privacy: "Privacidade" },
+  fr: { pitch: ["6 jeux d'arcade rétro dans une seule appli", "Sans pub", "Sans internet", "120 niveaux", "Manette Bluetooth"],
+    play: "Jouer gratuitement", playSub: "dans le navigateur, sans rien installer", storeSub: "Disponible sur",
+    demo: "La démo contient les 5 premiers niveaux de chaque jeu. L'appli Android contient les 120 niveaux et le mode hardcore, sans pub et sans internet.",
+    trailer: "Bande-annonce", shots: "Captures d'écran", how: "Comment jouer", move: "se déplacer", ab: "boutons A et B",
+    touch: "Sur téléphone : croix et boutons à l'écran, téléphone à l'horizontale", privacy: "Confidentialité" },
+  it: { pitch: ["6 giochi arcade retrò in un'unica app", "Senza pubblicità", "Senza internet", "120 livelli", "Controller Bluetooth"],
+    play: "Gioca gratis", playSub: "nel browser, senza installare nulla", storeSub: "Disponibile su",
+    demo: "La demo ha i primi 5 livelli di ogni gioco. L'app per Android ha tutti i 120 livelli e la modalità hardcore, senza pubblicità e senza internet.",
+    trailer: "Trailer", shots: "Screenshot", how: "Come si gioca", move: "muoversi", ab: "pulsanti A e B",
+    touch: "Sul telefono: croce e pulsanti sullo schermo, con il telefono in orizzontale", privacy: "Privacy" },
+  de: { pitch: ["6 Retro-Arcade-Spiele in einer App", "Ohne Werbung", "Ohne Internet", "120 Level", "Bluetooth-Controller"],
+    play: "Gratis spielen", playSub: "im Browser, ohne Installation", storeSub: "Jetzt bei",
+    demo: "Die Demo enthält die ersten 5 Level jedes Spiels. Die Android-App hat alle 120 Level und den Hardcore-Modus, ohne Werbung und ohne Internet.",
+    trailer: "Trailer", shots: "Screenshots", how: "So wird gespielt", move: "bewegen", ab: "Tasten A und B",
+    touch: "Auf dem Handy: Steuerkreuz und Tasten auf dem Bildschirm, Handy quer halten", privacy: "Datenschutz" },
+  nl: { pitch: ["6 retro arcadespellen in één app", "Geen advertenties", "Geen internet nodig", "120 levels", "Bluetooth-controller"],
+    play: "Gratis spelen", playSub: "in je browser, niets installeren", storeSub: "Ontdek het op",
+    demo: "De demo heeft de eerste 5 levels van elk spel. De Android-app heeft alle 120 levels en de hardcore-modus, zonder advertenties en zonder internet.",
+    trailer: "Trailer", shots: "Screenshots", how: "Zo speel je", move: "bewegen", ab: "knoppen A en B",
+    touch: "Op je telefoon: kruis en knoppen op het scherm, met de telefoon dwars", privacy: "Privacy" },
+  pl: { pitch: ["6 gier arcade retro w jednej aplikacji", "Bez reklam", "Bez internetu", "120 poziomów", "Kontroler Bluetooth"],
+    play: "Graj za darmo", playSub: "w przeglądarce, bez instalacji", storeSub: "Pobierz z",
+    demo: "Demo zawiera pierwsze 5 poziomów każdej gry. Aplikacja na Androida ma wszystkie 120 poziomów i tryb hardcore, bez reklam i bez internetu.",
+    trailer: "Zwiastun", shots: "Zrzuty ekranu", how: "Jak grać", move: "ruch", ab: "przyciski A i B",
+    touch: "Na telefonie: krzyżak i przyciski na ekranie, telefon trzymany poziomo", privacy: "Prywatność" },
+  tr: { pitch: ["Tek uygulamada 6 retro arcade oyunu", "Reklamsız", "İnternetsiz", "120 bölüm", "Bluetooth kumanda"],
+    play: "Ücretsiz oyna", playSub: "tarayıcıda, kurulum yok", storeSub: "Hemen indir:",
+    demo: "Demoda her oyunun ilk 5 bölümü var. Android uygulamasında 120 bölümün hepsi ve hardcore modu var; reklamsız ve internetsiz.",
+    trailer: "Fragman", shots: "Ekran görüntüleri", how: "Nasıl oynanır", move: "hareket", ab: "A ve B tuşları",
+    touch: "Telefonda: ekrandaki yön tuşları ve düğmeler, telefon yatay tutulur", privacy: "Gizlilik" },
+  id: { pitch: ["6 game arcade retro dalam satu aplikasi", "Tanpa iklan", "Tanpa internet", "120 level", "Kontroler Bluetooth"],
+    play: "Main gratis", playSub: "di browser, tanpa instal", storeSub: "Dapatkan di",
+    demo: "Demo berisi 5 level pertama tiap game. Aplikasi Android berisi semua 120 level dan mode hardcore, tanpa iklan dan tanpa internet.",
+    trailer: "Trailer", shots: "Tangkapan layar", how: "Cara bermain", move: "bergerak", ab: "tombol A dan B",
+    touch: "Di ponsel: tombol arah dan tombol di layar, dengan ponsel dimiringkan", privacy: "Privasi" },
+  ro: { pitch: ["6 jocuri arcade retro într-o singură aplicație", "Fără reclame", "Fără internet", "120 de niveluri", "Controller Bluetooth"],
+    play: "Joacă gratuit", playSub: "în browser, fără instalare", storeSub: "Disponibil pe",
+    demo: "Demo-ul are primele 5 niveluri din fiecare joc. Aplicația pentru Android are toate cele 120 de niveluri și modul hardcore, fără reclame și fără internet.",
+    trailer: "Trailer", shots: "Capturi de ecran", how: "Cum se joacă", move: "deplasare", ab: "butoanele A și B",
+    touch: "Pe telefon: cruce și butoane pe ecran, cu telefonul ținut orizontal", privacy: "Confidențialitate" },
+  sv: { pitch: ["6 retro arkadspel i en enda app", "Ingen reklam", "Inget internet", "120 nivåer", "Bluetooth-handkontroll"],
+    play: "Spela gratis", playSub: "i webbläsaren, inget att installera", storeSub: "Hämta på",
+    demo: "Demon har de första 5 nivåerna i varje spel. Android-appen har alla 120 nivåer och hardcore-läget, utan reklam och utan internet.",
+    trailer: "Trailer", shots: "Skärmbilder", how: "Så spelar du", move: "röra sig", ab: "knapparna A och B",
+    touch: "På mobilen: styrkors och knappar på skärmen, med mobilen på bredden", privacy: "Integritet" },
+};
+const OWN_FONT = { pl: 1, tr: 1, ro: 1 };
+const $ = (id) => document.getElementById(id);
+const sel = $("lang");
+for (const c in NAMES) sel.add(new Option(NAMES[c], c));
+function pick() {
+  const m = /[?&]lang=(\w\w)/.exec(location.search);
+  if (m && TXT[m[1]]) return m[1];
+  try { const s = localStorage.getItem("lang"); if (TXT[s]) return s; } catch (e) {}
+  for (const l of navigator.languages || [navigator.language || ""]) {
+    const c = String(l).slice(0, 2).toLowerCase();
+    if (TXT[c]) return c;
+  }
+  return "en";
+}
+let video = "";
+function show(l) {
+  const t = TXT[l], d = DATA[l] || DATA.en;
+  document.documentElement.lang = l;
+  document.documentElement.classList.toggle("own", !!OWN_FONT[l]);
+  sel.value = l;
+  document.title = d.title;
+  $("pitch").textContent = t.pitch[0];
+  $("short").textContent = d.lead || d.short;
+  document.querySelector('meta[name="description"]').content = d.short;
+  $("chips").innerHTML = "";
+  for (const c of t.pitch.slice(1)) $("chips").appendChild(document.createElement("li")).textContent = c;
+  document.querySelectorAll("[data-k]").forEach((el) => (el.textContent = t[el.dataset.k]));
+  document.querySelectorAll("a.play").forEach((a) => (a.href = "jugar/?lang=" + l));
+  $("store").href = "https://play.google.com/store/apps/details?id=retro.pack&hl=" + l;
+  // the menu shot up top, the rest in the gallery
+  const shots = d.shots.map((f) => `img/${DATA[l] ? l : "en"}/${f}`);
+  $("heroShot").src = shots[0] || "img/destacada.jpg";
+  $("gallery").innerHTML = "";
+  for (const s of shots.slice(1)) {
+    const im = $("gallery").appendChild(document.createElement("img"));
+    im.loading = "lazy"; im.src = s; im.alt = "";
+  }
+  video = d.video;
+  const v = $("video");
+  v.querySelector("iframe") && v.querySelector("iframe").remove();
+  v.querySelector(".pb").style.display = "";
+  v.style.backgroundImage = video ? `url("https://i.ytimg.com/vi/${video}/hqdefault.jpg")` : "";
+  v.parentNode.style.display = video ? "" : "none";
+}
+sel.onchange = () => {
+  try { localStorage.setItem("lang", sel.value); } catch (e) {}
+  show(sel.value);
+};
+$("video").onclick = function () {
+  if (!video || this.querySelector("iframe")) return;
+  const f = document.createElement("iframe");
+  f.src = `https://www.youtube-nocookie.com/embed/${video}?autoplay=1&rel=0`;
+  f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+  f.allowFullscreen = true;
+  this.querySelector(".pb").style.display = "none";
+  this.appendChild(f);
+};
+$("gallery").onclick = (e) => {
+  if (e.target.tagName !== "IMG") return;
+  $("zoom").querySelector("img").src = e.target.src;
+  $("zoom").classList.add("on");
+};
+$("zoom").onclick = () => $("zoom").classList.remove("on");
+show(pick());
+</script>
+</body>
+</html>
