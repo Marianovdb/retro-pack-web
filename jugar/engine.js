@@ -1352,8 +1352,9 @@
   const touchHeld = {}, keyHeld = {}, padHeld = {};
 
   const KEYMAP = {
-    ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+    // WASD moves; the right hand rests on the arrows: ← is A and → is B
     KeyW: "up", KeyS: "down", KeyA: "left", KeyD: "right",
+    ArrowUp: "up", ArrowDown: "down", ArrowLeft: "a", ArrowRight: "b",
     KeyX: "a", KeyK: "a", Space: "a", KeyZ: "b", KeyJ: "b",
     Enter: "start", ShiftLeft: "select", ShiftRight: "select", Tab: "select",
   };
@@ -1515,10 +1516,12 @@
     document.addEventListener(t, onPointer, { passive: false });
   }
 
-  // Show on-screen controls only on touch devices (or after the first touch)
+  // The D-pad and A/B only on touch devices (or after the first touch); with a
+  // mouse (the web demo on a computer) only the top buttons, to click on
   const isTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
-  function showControls(v) {
-    controlsEl.classList.toggle("hidden", !v);
+  function showControls(touch) {
+    controlsEl.classList.remove("hidden");
+    controlsEl.classList.toggle("mouse", !touch);
   }
   showControls(isTouch);
   window.addEventListener("touchstart", () => showControls(true), { once: true });
