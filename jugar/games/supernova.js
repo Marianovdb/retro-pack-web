@@ -156,13 +156,100 @@
   // A silver hull with a framed canopy, canards, air intakes and an engine
   // bell; swept blue wings with orange racing stripes and tail fins.
   // mods.broken: the wreck of the endings, scorched, a piece of a wing gone; k: k times
-  // bigger, still sharp
-  function shipSprite(mods, k) {
+  // bigger, still sharp; roll: how far it banks, -ROLLS..ROLLS (negative: to
+  // the left), see shipRoll
+  function shipSprite(mods, k, roll) {
     mods = mods || {};
     k = k || 1;
-    const key = `enj-ship-${mods.double ? 1 : 0}${mods.laser ? 1 : 0}${mods.homing ? 1 : 0}${mods.rapid ? 1 : 0}${mods.broken ? "x" : ""}${k > 1 ? "@" + k : ""}`;
+    roll = mods.broken ? 0 : roll || 0;
+    const key = `enj-ship-${mods.double ? 1 : 0}${mods.laser ? 1 : 0}${mods.homing ? 1 : 0}${mods.rapid ? 1 : 0}${mods.broken ? "x" : ""}${k > 1 ? "@" + k : ""}${roll ? "r" + roll : ""}`;
     return g.cached(key, 48 * k, 48 * k, (c) => {
       c.scale(k, k);
+      if (!roll) return shipFlat(c, mods);
+      // Banked: the ship turns about its long axis, so it is drawn in three
+      // depths. The wings (the lowest) narrow, the one dipping away shrinks
+      // and goes into shadow and the one rising grows and catches the light;
+      // the hull's flank shows on the high side as a solid wall, its top
+      // slides towards the turn and the canopy, higher still, slides further.
+      const r = shipRoll(roll);
+      for (const side of [-1, 1]) {
+        const rises = side * roll < 0, f = 1 + (rises ? 1 : -1) * 0.16 * Math.abs(r.s);
+        c.save();
+        c.beginPath();
+        c.rect(side < 0 ? 0 : 24, 0, 24, 48);
+        c.clip();
+        c.translate(24, 28);
+        c.scale(r.co * f, 1 + (f - 1) * 0.5);
+        c.translate(-24, -28);
+        shipFlat(c, mods, "wings");
+        c.restore();
+        c.save();
+        c.beginPath();
+        c.rect(side < 0 ? 0 : 24, 0, 24, 48);
+        c.clip();
+        c.globalCompositeOperation = "source-atop";
+        const a = Math.abs(r.s);
+        c.fillStyle = rises
+          ? g.lin(24, 0, 24 + side * 24, 0, ["rgba(255,255,255,0)", `rgba(220,235,255,${0.32 * a})`], c)
+          : g.lin(24, 0, 24 + side * 24, 0, [`rgba(8,10,40,${0.25 * a})`, `rgba(8,10,40,${0.75 * a})`], c);
+        c.fillRect(side < 0 ? 0 : 24, 0, 24, 48);
+        c.restore();
+      }
+      // the hull's flank: its outline stacked from the belly to the deck
+      const top = mods.laser ? 2 : 5, n = Math.ceil(Math.abs(r.hull) * 3) + 1;
+      const flank = g.lin(0, top, 0, 38, ["#7a88d8", "#3a4498", "#1c2262"], c);
+      for (const pass of ["edge", "fill"])
+        for (let i = 0; i <= n; i++) {
+          c.save();
+          c.translate((r.hull * i) / n, 0);
+          hullPath(c, top);
+          c.rect(20, 33.5, 8, 5);
+          if (pass === "edge") (c.strokeStyle = "rgba(12,16,52,0.85)"), (c.lineWidth = 1.6), c.stroke();
+          else (c.fillStyle = flank), c.fill();
+          c.restore();
+        }
+      c.save();
+      c.translate(r.hull, 0);
+      shipFlat(c, mods, "hull");
+      // a rim of light along the edge of the deck over the flank
+      const ex = roll > 0 ? 18.6 : 29.4;
+      c.strokeStyle = `rgba(200,230,255,${0.7 * Math.abs(r.s)})`;
+      c.lineWidth = 0.8;
+      c.beginPath();
+      c.moveTo(ex, top + 12);
+      c.lineTo(ex, 31);
+      c.stroke();
+      c.restore();
+      c.save();
+      c.translate(r.top, 0);
+      shipFlat(c, mods, "top");
+      c.restore();
+    });
+  }
+  // Banking: ROLLS steps to each side, up to 40 degrees. co: how much the
+  // wings narrow; hull, top: how far the deck and the canopy slide sideways
+  const ROLLS = 4;
+  function shipRoll(roll) {
+    const a = (roll / ROLLS) * 0.7, s = Math.sin(a);
+    return { s, co: Math.cos(a), hull: s * 4, top: s * 6.5 };
+  }
+  // the hull's outline (top: where the nose ends)
+  function hullPath(c, top) {
+    c.beginPath();
+    c.moveTo(24, top);
+    c.quadraticCurveTo(29.5, top + 6, 29.5, top + 12);
+    c.lineTo(29.5, 31);
+    c.quadraticCurveTo(29.5, 35.5, 24, 35.5);
+    c.quadraticCurveTo(18.5, 35.5, 18.5, 31);
+    c.lineTo(18.5, top + 12);
+    c.quadraticCurveTo(18.5, top + 6, 24, top);
+    c.closePath();
+  }
+  // The ship seen from straight above; only: just one depth of it ("wings",
+  // "hull" or "top": the canopy and the turret dome), for the banked frames
+  function shipFlat(c, mods, only) {
+    const L = (n) => !only || only === n;
+    {
       c.lineCap = "round";
       c.lineJoin = "round";
       const line = (col, w, pts) => {
@@ -177,6 +264,7 @@
       const hullGrad = g.lin(18, 0, 30, 0, ["#ffffff", "#e4eaff", "#8e9cdc"], c);
       // wings (wider when they carry the gun pods), outlined in dark navy
       const tip = mods.double ? 5 : 7;
+      if (L("wings")) {
       c.beginPath();
       c.moveTo(24, 12);
       c.quadraticCurveTo(34, 21, 48 - tip, 32);
@@ -216,7 +304,8 @@
           c.fill();
         }
       }
-      if (mods.double)
+      }
+      if (mods.double && L("wings"))
         for (const sx of [-1, 1]) {
           // gun nacelles growing out of the wing tips, in the wing's own colours
           const x = 24 + sx * 15;
@@ -238,6 +327,7 @@
           (c.fillStyle = "#ff8a3d"), c.fillRect(x - 3, 27, 6, 1.2);
           (c.fillStyle = "#ff5a78"), c.fillRect(x - 3, 33, 6, 1.6);
         }
+      if (L("hull")) {
       // canards and air intakes on the sides of the hull
       for (const sx of [-1, 1]) {
         c.beginPath();
@@ -258,15 +348,7 @@
       g.ellipse(24, 37.6, 2.6, 1.2, "#ffd29a", c);
       // hull, longer and pointed when it carries the laser
       const hull = (top) => {
-        c.beginPath();
-        c.moveTo(24, top);
-        c.quadraticCurveTo(29.5, top + 6, 29.5, top + 12);
-        c.lineTo(29.5, 31);
-        c.quadraticCurveTo(29.5, 35.5, 24, 35.5);
-        c.quadraticCurveTo(18.5, 35.5, 18.5, 31);
-        c.lineTo(18.5, top + 12);
-        c.quadraticCurveTo(18.5, top + 6, 24, top);
-        c.closePath();
+        hullPath(c, top);
         c.strokeStyle = EDGE;
         c.lineWidth = 1.6;
         c.stroke();
@@ -305,6 +387,8 @@
         c.lineWidth = 0.8;
         c.stroke();
       }
+      }
+      if (L("top")) {
       // framed cockpit canopy with a glare
       const cy = 18.5;
       c.beginPath();
@@ -317,7 +401,8 @@
       c.fill();
       line("rgba(42,48,112,0.9)", 0.7, [[21.2, cy + 1.2], [26.8, cy + 1.2]]);
       g.ellipse(23, cy - 1.8, 1, 2, "rgba(255,255,255,0.85)", c);
-      if (mods.homing) {
+      }
+      if (mods.homing && L("wings")) {
         // a pair of missiles slung on top of each wing root
         for (const sx of [-1, 1])
           for (const k of [0, 1]) {
@@ -330,12 +415,14 @@
             c.lineTo(x + 1.4, y + 1.5);
             c.fill();
           }
+      }
+      if (mods.homing && L("top")) {
         // dorsal turret dome (its barrel is drawn live, aiming at the target)
         g.circle(24, 29, 4.2, g.rad(22.8, 27.6, 0.5, 4.6, ["#ffffff", "#dfe6ff", "#8a9ae8"], c), EDGE, 0.8, c);
         g.circle(23, 28, 1.2, "rgba(255,255,255,0.9)", null, 0, c);
       }
       // rapid fire without the wing guns: a cannon on the nose
-      if (mods.rapid && !mods.double) {
+      if (mods.rapid && !mods.double && L("hull")) {
         const barrel = (x, y0, w) => {
           g.rrect(x - w / 2, y0, w, 9, w / 2, g.lin(x - w / 2, 0, x + w / 2, 0, ["#ffffff", "#9aa2c8", "#5a6290"], c), EDGE, 0.6, c);
           (c.fillStyle = "#2a2d45"), c.fillRect(x - w / 2 + 0.6, y0, w - 1.2, 1.4);
@@ -351,13 +438,13 @@
         }
       }
       // wing-tip lights on the fins
-      if (!mods.double)
+      if (!mods.double && L("wings"))
         for (const x of [tip + 1.5, 46.5 - tip]) {
           g.circle(x, 34, 2.4, "rgba(255,90,120,0.4)", null, 0, c);
           g.circle(x, 34, 1.5, "#ff5a78", null, 0, c);
           g.circle(x - 0.4, 33.6, 0.5, "#ffd0d8", null, 0, c);
         }
-      if (mods.broken) {
+      if (mods.broken && !only) {
         // scorch marks on the hull and the wings
         c.globalCompositeOperation = "source-atop";
         for (const [x, y, r] of [[21, 22, 9], [33, 31, 8], [12, 36, 5]]) {
@@ -394,7 +481,7 @@
         tear([[20.4, 25.4], [22.2, 24.2], [23.2, 25.8], [25, 25.6], [24.4, 27.6], [25.4, 29.2], [23, 29.4], [21.6, 30.6], [20.8, 28.6], [19.2, 27.6]], 22.4, 27.4, 5.4);
         c.globalCompositeOperation = "source-over";
       }
-    });
+    }
   }
 
   // Power-ups: shield, double shot, homing missile, laser (one charge, fired with B)
@@ -2258,22 +2345,27 @@
     }
 
     // the ship and the pieces its power-ups add
-    function drawShip(p) {
+    // roll: how far it banks (shipRoll); the live parts (flame, muzzle
+    // flashes, laser glow, turret) follow the depth they sit at
+    function drawShip(p, roll) {
+      roll = roll || 0;
       const pw = st.pow;
       const pu = 0.5 + 0.5 * Math.sin(st.t * 0.12);
-      const fl = 6 + (Math.sin(st.t * 1.7) * 0.5 + 0.5) * 5; // same flicker on both halves
-      g.ellipse(p.x, PY + 16 + fl / 2, 4, fl, "rgba(255,160,60,0.8)");
-      g.ellipse(p.x, PY + 15 + fl / 3, 2, fl / 2, "#fff3c0");
+      const r = shipRoll(roll), hx = p.x + r.hull, tx = p.x + r.top;
+      const fl = 6 + (Math.sin(st.t * 1.7) * 0.5 + 0.5) * 5;
+      g.ellipse(hx, PY + 16 + fl / 2, 4, fl, "rgba(255,160,60,0.8)");
+      g.ellipse(hx, PY + 15 + fl / 3, 2, fl / 2, "#fff3c0");
       const mods = { double: pw.double, laser: pw.laser > 0 || st.beam > 0, homing: pw.homing, rapid: pw.rapid };
-      const ship = shipSprite(mods);
+      const ship = shipSprite(mods, 1, roll);
       if (mods.rapid && !mods.double && st.flash > 0) {
-        g.circle(p.x, PY - 26, 5, "rgba(255,230,140,0.85)");
-        g.circle(p.x, PY - 26, 2.5, "#ffffff");
+        g.circle(hx, PY - 26, 5, "rgba(255,230,140,0.85)");
+        g.circle(hx, PY - 26, 2.5, "#ffffff");
       }
       if (mods.double && st.flash > 0)
         for (const sx of [-1, 1]) {
-          g.circle(p.x + sx * 15, PY - 12, 5, "rgba(255,230,140,0.85)");
-          g.circle(p.x + sx * 15, PY - 12, 2.5, "#ffffff");
+          const f = 1 + (sx * roll < 0 ? 1 : -1) * 0.16 * Math.abs(r.s);
+          g.circle(p.x + sx * 15 * r.co * f, PY - 12, 5, "rgba(255,230,140,0.85)");
+          g.circle(p.x + sx * 15 * r.co * f, PY - 12, 2.5, "#ffffff");
         }
       g.sprite(ship, p.x, PY);
       if (mods.laser) {
@@ -2281,34 +2373,34 @@
         const blink = st.beam > 0 ? 1 : 0.3 + 0.7 * Math.abs(Math.sin(st.t * 0.18));
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        g.circle(p.x, PY - 15.5, 4 + blink * 5, `rgba(255,40,110,${0.25 * blink})`);
-        g.circle(p.x, PY - 15.5, 2, `rgba(255,150,190,${blink})`);
-        g.rect(p.x - 4, PY - 12, 1.2, 19, `rgba(255,60,120,${0.5 * blink})`);
-        g.rect(p.x + 2.9, PY - 12, 1.2, 19, `rgba(255,60,120,${0.5 * blink})`);
+        g.circle(hx, PY - 15.5, 4 + blink * 5, `rgba(255,40,110,${0.25 * blink})`);
+        g.circle(hx, PY - 15.5, 2, `rgba(255,150,190,${blink})`);
+        g.rect(hx - 4, PY - 12, 1.2, 19, `rgba(255,60,120,${0.5 * blink})`);
+        g.rect(hx + 2.9, PY - 12, 1.2, 19, `rgba(255,60,120,${0.5 * blink})`);
         ctx.restore();
       }
       if (mods.homing) {
         // the turret barrel follows the target
         ctx.save();
-        ctx.translate(p.x, PY + 5);
+        ctx.translate(tx, PY + 5);
         ctx.rotate(st.turretA);
         g.rrect(2, -1.5, 8, 3, 1.5, g.lin(0, -1.5, 0, 1.5, ["#ffffff", "#8a9ae8"]));
         g.rect(8.5, -1.5, 1.5, 3, "#ff5a3d");
         ctx.restore();
       }
       if (pw.shield) {
-        drawHullShield(p.x, PY, mods);
+        drawHullShield(p.x, PY, mods, 1, roll);
         // shield emitters on the wing tips
-        const tipX = mods.double ? 15 : 14;
+        const tipX = (mods.double ? 15 : 14) * r.co;
         for (const sx of [-1, 1]) g.circle(p.x + sx * tipX, PY + 10, 3.2, `rgba(160,240,255,${0.6 + pu * 0.4})`);
       }
     }
 
     // the hull shield: a skin of energy that follows the ship's outline,
     // pulsing, with a band of light sweeping down it once a second
-    function drawHullShield(x, y, mods, k) {
+    function drawHullShield(x, y, mods, k, roll) {
       k = k || 1;
-      const hs = hullShield(mods, k), pu = 0.5 + 0.5 * Math.sin(st.t * 0.12), S = 64 * k;
+      const hs = hullShield(mods, k, roll), pu = 0.5 + 0.5 * Math.sin(st.t * 0.12), S = 64 * k;
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
       ctx.globalAlpha = 0.75 + pu * 0.25;
@@ -2328,9 +2420,9 @@
     // pixels all round (the sprite stamped in a ring of offsets), as a soft
     // inner glow (fill) and a bright rim with an outer halo (rim); 64x64
     // k: the ship's scale (the endings' big ship)
-    function hullShield(mods, k) {
+    function hullShield(mods, k, roll) {
       k = k || 1;
-      const ship = shipSprite(mods, k), key = "enj-shield-" + ["double", "laser", "homing", "rapid"].map((m) => (mods[m] ? 1 : 0)).join("") + (k > 1 ? "@" + k : "");
+      const ship = shipSprite(mods, k, roll), key = "enj-shield-" + ["double", "laser", "homing", "rapid"].map((m) => (mods[m] ? 1 : 0)).join("") + (k > 1 ? "@" + k : "") + (roll ? "r" + roll : "");
       const S = 64 * k, o = (S - 48 * k) / 2;
       // the ship's outline grown by d, in a solid colour
       const grown = (c, d, col) => {
@@ -2475,24 +2567,9 @@
         g.circle(bx, top, 10 * wob, "rgba(255,200,230,0.8)");
         ctx.globalAlpha = 1;
       }
-      // player: the wings bank towards the side it moves to (the hull stays
-      // upright); each half of the ship is drawn with its own shear/squash
-      if (p.alive && !(p.inv > 0 && (st.t >> 2) % 2)) {
-        const k = U.clamp((st.tilt || 0) / 0.22, -1, 1);
-        for (const side of [-1, 1]) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(side < 0 ? p.x - 70 : p.x, PY - 70, 70, 140);
-          ctx.clip();
-          ctx.translate(p.x, PY);
-          // the leading wing dips and foreshortens, the trailing one rises
-          const lead = side * k > 0;
-          ctx.transform(1 - Math.abs(k) * (lead ? 0.22 : -0.06), k * 0.32, 0, 1, 0, 0);
-          ctx.translate(-p.x, -PY);
-          drawShip(p);
-          ctx.restore();
-        }
-      }
+      // player: it banks towards the side it moves to, turning about its
+      // long axis (the banked frames of shipSprite)
+      if (p.alive && !(p.inv > 0 && (st.t >> 2) % 2)) drawShip(p, Math.round(U.clamp((st.tilt || 0) / 0.22, -1, 1) * ROLLS));
       if (st.shieldFx > 0) {
         // the burst ring when the shield gives way
         const k = 1 - st.shieldFx / 24;

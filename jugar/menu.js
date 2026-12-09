@@ -97,6 +97,8 @@
     enter() {
       this.t = 0;
       Retro.daily.sync();
+      // (the achievements earned before the trophy room existed)
+      Retro.achievements();
       // the Android app restarted the page after it died: say so, once
       const gone = Retro.store.get("render.gone", null);
       if (gone) {
@@ -812,9 +814,23 @@
             g.text("Google Play", tx, py + 124, { max: tw, size: 22, color: g.lin(0, py + 110, 0, py + 138, GOLD), stroke: "#3a1a04", strokeWidth: 5 });
             g.text("La completa se compra en la app", tx, py + 146, { max: tw, size: 11, weight: 600, color: "#9fb4ff", shadow: false });
           } else {
+          // on sale: the offer in red above, and the old price crossed out below
+          const was = price && B.fullPrice();
+          if (was) {
+            const off = B.discount();
+            const lab = Retro.T("Oferta de lanzamiento") + (off > 0 && off < 100 ? "  -" + off + "%" : ""), lw2 = Math.min(tw, g.textWidth(lab, 11, 800) + 14);
+            g.rrect(tx, py + 89, lw2, 18, 9, g.lin(0, py + 89, 0, py + 107, ["#ff5a6e", "#c8102e"]), "rgba(255,220,220,0.5)", 1);
+            g.text(lab, tx + lw2 / 2, py + 98.5, { max: tw - 14, size: 11, weight: 800, align: "center", color: "#fff", shadow: false });
+            g.text(price, tx, py + 124, { max: tw, size: 28, color: g.lin(0, py + 110, 0, py + 138, GOLD), stroke: "#3a1a04", strokeWidth: 5 });
+            const bw2 = g.textWidth("Antes", 11, 600) + 5, pw = Math.min(tw - bw2, g.textWidth(was, 11, 700));
+            g.text("Antes", tx, py + 146, { max: tw, size: 11, weight: 600, color: "#9fb4ff", shadow: false });
+            g.text(was, tx + bw2, py + 146, { max: tw - bw2, size: 11, weight: 700, color: "#c8d0ff", shadow: false });
+            g.rect(tx + bw2 - 1, py + 146, pw + 2, 1.5, "#ff6a80");
+          } else {
           g.text(price ? "Pago único" : "Precio", tx, py + 98, { max: tw, size: 12, weight: 600, color: "#c8b8ff", shadow: false });
           g.text(price || "sin conexión", tx, py + 124, { max: tw, size: price ? 28 : 16, color: price ? g.lin(0, py + 110, 0, py + 138, GOLD) : "#ffb0b8", stroke: price ? "#3a1a04" : undefined, strokeWidth: 5 });
           g.text(price ? "Sin suscripción" : "El precio aparece al conectarse", tx, py + 146, { max: tw, size: 11, weight: 600, color: "#9fb4ff", shadow: false });
+          }
           }
           this.drawStatus(lx, py + 178, lw);
           for (const [i, b] of this.buttons().entries()) this.drawButton(b, i === this.sel);
@@ -924,6 +940,555 @@
     };
     B.on(sh.hear);
     Retro.overlay = sh;
+  };
+
+  // The trophy room (the cup at the top right of the menu): a medal case,
+  // walnut with a gold trim and lined with crushed blue velvet
+  // (web/assets/sala, tools/art/sala.js), where the five achievements of each
+  // game rest, the same medals Play Games shows (in colour when earned, dark
+  // when not). One is picked with the arrows or a tap and its name and what
+  // it asks for show on the brass plate underneath. With Play Games, a
+  // button opens its own list.
+  // o.cheer: achievements just earned in a game (engine.js): each one is
+  // shown big, with rays and sparkles, and then flies to its place in the
+  // case; closing it goes back to the game.
+  const TROPHY_NAME = { n5: "{G}: nivel {n}", n10: "{G}: nivel {n}", n15: "{G}: nivel {n}", win: "{G}: campeón", hc: "{G}: leyenda hardcore" };
+  const TROPHY_DESC = { n5: "Pasá el nivel {n} de {G}.", n10: "Pasá el nivel {n} de {G}.", n15: "Pasá el nivel {n} de {G}.", win: "Pasá los 20 niveles de {G}.", hc: "Pasá los 20 niveles de {G} en una sola partida en modo hardcore." };
+  const velvet = new Image();
+  velvet.onload = () => g.forget("trophy-case");
+  let velvetAsked = false;
+  const askVelvet = () => {
+    if (velvetAsked) return;
+    velvetAsked = true;
+    velvet.src = (Retro.assets.base || "") + "assets/sala/terciopelo.webp";
+  };
+  Retro.trophyPrep = () => {
+    if (!Retro.assets.games.logros) Retro.assets.load(["logros"]);
+    askVelvet();
+  };
+  // the celebration's timeline, in frames
+  const POP = 26, FLY = 120, LAND = 158, READY = 172;
+  const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const back = (x) => 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2);
+  // a four-pointed sparkle with its glow (warm white)
+  const sparkle = () =>
+    g.cached("trophy-sparkle", 48, 48, (c) => {
+      c.fillStyle = g.rad(24, 24, 0, 24, ["rgba(255,250,220,0.9)", "rgba(255,214,110,0.35)", "rgba(255,180,60,0)"], c);
+      c.fillRect(0, 0, 48, 48);
+      c.fillStyle = g.rad(24, 24, 0, 22, ["#ffffff", "#fff4c8", "rgba(255,226,140,0)"], c);
+      c.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const r = i % 2 ? 3 : 23, a = (i * Math.PI) / 4 - Math.PI / 2;
+        c.lineTo(24 + Math.cos(a) * r, 24 + Math.sin(a) * r);
+      }
+      c.closePath();
+      c.fill();
+    });
+  Retro.openTrophies = (opts) => {
+    opts = opts || {};
+    Retro.trophyPrep();
+    const cheer = opts.cheer || [];
+    if (!cheer.length) Retro.achievements(), Retro.sound.sfx("select");
+    const games = Retro.games.filter((d) => d.levels), K = Retro.ACHIEVEMENTS;
+    const play = () => !cheer.length && !!(window.AndroidGames && AndroidGames.signedIn() && AndroidGames.show);
+    // a medal as a round medallion set in a rim (gold when earned, dark iron
+    // and grey when not)
+    const medal = (key, M, on) => {
+      const src = g.asset("logros/" + key.replace("_", "-"), Math.round(M * 1.2), Math.round(M * 1.2));
+      return (
+        src &&
+        g.cached(`medallon:${key}:${Math.round(M)}:${on ? 1 : 0}`, M, M, (c) => {
+          const r = M / 2, w = Math.max(1.6, M * 0.055);
+          c.save();
+          c.beginPath();
+          c.arc(r, r, r - w, 0, Math.PI * 2);
+          c.clip();
+          if (!on) c.filter = "grayscale(1) brightness(0.38) contrast(0.9)";
+          // a little zoomed in: the picture's dark edge stays outside
+          c.drawImage(src, -M * 0.1, -M * 0.1, M * 1.2, M * 1.2);
+          c.filter = "none";
+          // the medallion's dome: light from the top left, shade underneath
+          c.fillStyle = g.rad(r * 0.6, r * 0.5, 0, r * 1.3, ["rgba(255,255,255,0.16)", "rgba(255,255,255,0)", "rgba(0,0,20,0.42)"], c);
+          c.fillRect(0, 0, M, M);
+          c.restore();
+          // the rim, and its thin dark edges
+          c.beginPath();
+          c.arc(r, r, r - w / 2 - 0.5, 0, Math.PI * 2);
+          c.lineWidth = w;
+          c.strokeStyle = on ? g.lin(0, 0, M, M, ["#fff3b8", "#e6ac34", "#8a5410", "#d89a2a", "#fff0a8"], c) : g.lin(0, 0, M, M, ["#8a90a8", "#4a4e62", "#22242e", "#4a4e62", "#7a8098"], c);
+          c.stroke();
+          c.lineWidth = 0.8;
+          c.strokeStyle = on ? "rgba(70,36,4,0.9)" : "rgba(8,10,18,0.9)";
+          c.beginPath();
+          c.arc(r, r, r - 0.4, 0, Math.PI * 2);
+          c.stroke();
+          c.beginPath();
+          c.arc(r, r, r - w - 0.4, 0, Math.PI * 2);
+          c.stroke();
+          // the shine on the rim
+          c.strokeStyle = "rgba(255,255,255,0.75)";
+          c.lineWidth = Math.max(1, w * 0.4);
+          c.lineCap = "round";
+          c.beginPath();
+          c.arc(r, r, r - w / 2 - 0.5, Math.PI * 1.08, Math.PI * 1.42);
+          c.stroke();
+        })
+      );
+    };
+    // the shadow a medallion casts on the velvet
+    const shade = (M) =>
+      g.cached(`medallon-sombra:${Math.round(M)}`, M * 1.5, M * 1.5, (c) => {
+        const r = M * 0.75;
+        c.fillStyle = g.rad(r, r, M * 0.3, r, ["rgba(0,0,12,0.62)", "rgba(0,0,12,0)"], c);
+        c.fillRect(0, 0, M * 1.5, M * 1.5);
+      });
+    // the menu buttons (sound, music, options, the cup, exit), or a game's
+    // controls, would sit over the case: hidden while it is open
+    document.body.classList.add("trophies");
+    if (cheer.length) document.body.classList.add("cheer");
+    const tr = {
+      t: 0,
+      // the medal picked: [game, achievement]; row games.length / 2: the button
+      gi: 0,
+      ki: 0,
+      // the celebration: which one of `cheer`, its clock, and the sparkles
+      ci: 0,
+      ct: 0,
+      parts: [],
+      onBack() {
+        if (cheer.length) this.next();
+        else this.close();
+        return true;
+      },
+      close(quiet) {
+        Retro.overlay = null;
+        document.body.classList.remove("trophies", "cheer");
+        if (!quiet) Retro.sound.sfx("move");
+        if (opts.after) opts.after();
+      },
+      // picks the achievement being celebrated
+      pick() {
+        const [id, k] = cheer[this.ci].split("_");
+        this.gi = Math.max(0, games.findIndex((d) => d.id === id));
+        this.ki = Math.max(0, K.indexOf(k));
+        this.ct = 0;
+        Retro.sound.sfx("trophy");
+      },
+      // a press during the celebration: hurry it on, or the next one, or back
+      // to the game
+      next() {
+        if (this.ct < FLY) this.ct = FLY;
+        else if (this.ct < LAND) this.ct = LAND - 1;
+        else if (this.ct < READY) return;
+        else if (this.ci < cheer.length - 1) this.ci++, this.pick();
+        else this.close();
+      },
+      geo() {
+        const W = Retro.W, H = Retro.VH;
+        const PW = Math.min(640, W - 24), PH = 344, px = (W - PW) / 2, py = (H - PH) / 2;
+        const bw = (PW - 48) / 2, step = bw / K.length, M = Math.min(42, step - 8);
+        const btn = play() || cheer.length ? { x: W / 2 - 110, y: py + PH - 40, w: 220, h: 30 } : null;
+        const close = { x: px + PW - 42, y: py + 7, w: 32, h: 32 };
+        // the velvet, and the brass plate with the name
+        const win = { x: px + 12, y: py + 44, w: PW - 24, h: 204 };
+        const plate = { x: px + 56, y: btn ? py + 254 : py + 270, w: PW - 112, h: 44 };
+        // where each medal's centre is
+        const at = (i, j) => ({ x: px + 18 + (i % 2) * (bw + 12) + step * (j + 0.5), y: py + 88 + Math.floor(i / 2) * 64, M });
+        // the plate with each game's name, as long as its five medals
+        const name = (i) => {
+          const p = at(i, 0);
+          return { x: p.x - step / 2 + 4, y: p.y - M / 2 - 17, w: bw - 8, h: 14 };
+        };
+        return { W, H, PW, PH, px, py, bw, step, M, btn, close, win, plate, at, name };
+      },
+      // the case, drawn once for a screen width: the wood, the velvet with a
+      // hollow pressed in it under each medal, the brass plate
+      drawCase(o) {
+        const { PW, PH, px, py, win, plate } = o;
+        const key = `trophy-case-${Math.round(PW)}-${plate.y - py}-${velvet.naturalWidth ? 1 : 0}`;
+        return g.cached(key, PW + 40, PH + 40, (c) => {
+          c.translate(20, 20);
+          // the wood, with its shadow on what's behind
+          c.save();
+          c.shadowColor = "rgba(0,0,0,0.7)";
+          c.shadowBlur = 22;
+          c.shadowOffsetY = 8;
+          g.rrect(0, 0, PW, PH, 18, "#2a140a", null, 0, c);
+          c.restore();
+          c.save();
+          g.rrPath(c, 0, 0, PW, PH, 18);
+          c.clip();
+          c.fillStyle = g.lin(0, 0, 0, PH, ["#6a3a22", "#4a2414", "#3a1a0e", "#2a1208"], c);
+          c.fillRect(0, 0, PW, PH);
+          // the grain: long waving streaks, darker and lighter
+          let seed = 7;
+          const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+          for (let i = 0; i < 90; i++) {
+            const y0 = rnd() * PH, amp = 1 + rnd() * 4, ph = rnd() * 6;
+            c.strokeStyle = rnd() < 0.7 ? `rgba(20,6,0,${0.12 + rnd() * 0.22})` : `rgba(255,190,130,${0.04 + rnd() * 0.07})`;
+            c.lineWidth = 0.4 + rnd() * 1.4;
+            c.beginPath();
+            for (let x = -10; x <= PW + 10; x += 12) c.lineTo(x, y0 + Math.sin(x / (40 + amp * 20) + ph) * amp);
+            c.stroke();
+          }
+          // a lacquer sheen across the top
+          c.fillStyle = g.lin(0, 0, 0, 60, ["rgba(255,220,180,0.18)", "rgba(255,220,180,0)"], c);
+          c.fillRect(0, 0, PW, 60);
+          c.fillStyle = g.rad(PW * 0.3, -40, 10, PW * 0.6, ["rgba(255,200,120,0.16)", "rgba(255,200,120,0)"], c);
+          c.fillRect(0, 0, PW, PH);
+          c.restore();
+          // the bevel of the edge: lit on top, dark underneath
+          g.rrect(1, 1, PW - 2, PH - 2, 17, null, g.lin(0, 0, 0, PH, ["rgba(255,214,170,0.5)", "rgba(255,214,170,0.05)", "rgba(0,0,0,0.5)"], c), 2, c);
+          // the gold trim along the edge
+          g.rrect(6, 6, PW - 12, PH - 12, 13, null, "rgba(40,16,4,0.8)", 2.6, c);
+          g.rrect(6, 6, PW - 12, PH - 12, 13, null, g.lin(0, 0, PW, PH, ["#fff1b0", "#e0a428", "#8a5410", "#e0a428", "#fff1b0"], c), 1.4, c);
+          // the velvet lining
+          const wx = win.x - px, wy = win.y - py;
+          c.save();
+          g.rrPath(c, wx, wy, win.w, win.h, 12);
+          c.clip();
+          if (velvet.naturalWidth) {
+            const k = Math.max(win.w / velvet.naturalWidth, win.h / velvet.naturalHeight);
+            const vw = velvet.naturalWidth * k, vh = velvet.naturalHeight * k;
+            c.drawImage(velvet, wx + (win.w - vw) / 2, wy + (win.h - vh) / 2, vw, vh);
+          } else {
+            c.fillStyle = g.rad(wx + win.w * 0.3, wy, 10, win.w, ["#2a3a9a", "#14206a", "#080e3a"], c);
+            c.fillRect(wx, wy, win.w, win.h);
+          }
+          // a lamp from the top left, the corners in shade
+          c.fillStyle = g.rad(wx + win.w * 0.3, wy - 20, 20, win.w * 0.8, ["rgba(150,170,255,0.14)", "rgba(40,50,140,0)"], c);
+          c.fillRect(wx, wy, win.w, win.h);
+          c.fillStyle = g.rad(wx + win.w / 2, wy + win.h / 2, win.h * 0.4, win.w * 0.62, ["rgba(0,0,20,0)", "rgba(0,0,20,0.5)"], c);
+          c.fillRect(wx, wy, win.w, win.h);
+          // a hollow pressed in the velvet under each medal
+          games.forEach((d, i) =>
+            K.forEach((kk, j) => {
+              const p = o.at(i, j), x = p.x - px, y = p.y - py, r = o.M * 0.62;
+              c.fillStyle = g.rad(x, y + 1, r * 0.4, r, ["rgba(0,0,16,0.5)", "rgba(0,0,16,0.25)", "rgba(0,0,16,0)"], c);
+              c.beginPath();
+              c.arc(x, y + 1, r, 0, Math.PI * 2);
+              c.fill();
+              c.strokeStyle = "rgba(150,170,255,0.13)";
+              c.lineWidth = 1.4;
+              c.beginPath();
+              c.arc(x, y + 1, r * 0.9, Math.PI * 0.1, Math.PI * 0.9);
+              c.stroke();
+            })
+          );
+          // the wood's shadow falling on the velvet (an inner edge)
+          c.shadowColor = "rgba(0,0,8,0.9)";
+          c.shadowBlur = 14;
+          c.shadowOffsetY = 5;
+          g.rrect(wx - 12, wy - 12, win.w + 24, win.h + 24, 22, null, "#000", 24, c);
+          c.restore();
+          // and a gold bead around it
+          g.rrect(wx - 1.5, wy - 1.5, win.w + 3, win.h + 3, 13, null, "rgba(30,12,2,0.9)", 2.4, c);
+          g.rrect(wx, wy, win.w, win.h, 12, null, g.lin(0, wy, 0, wy + win.h, ["#fff1b0", "#d89a2a", "#8a5410", "#d89a2a"], c), 1.6, c);
+          // brass plates, with a screw at each end: the name of each game
+          // over its five medals, and the one underneath
+          const brass = (bx, by, bw, bh) => {
+            const r = Math.min(6, bh / 2.5), sr = Math.min(3.4, bh * 0.2), si = bh < 24 ? 6 : 9;
+            c.save();
+            c.shadowColor = "rgba(0,0,0,0.6)";
+            c.shadowBlur = bh < 24 ? 4 : 6;
+            c.shadowOffsetY = bh < 24 ? 1.5 : 2;
+            g.rrect(bx, by, bw, bh, r, "#6a4210", null, 0, c);
+            c.restore();
+            g.rrect(bx, by, bw, bh, r, g.lin(0, by, 0, by + bh, ["#fbe6a0", "#e0b450", "#b88428", "#d8a848"], c), null, 0, c);
+            // brushed
+            c.save();
+            g.rrPath(c, bx, by, bw, bh, r);
+            c.clip();
+            for (let i = 0; i < bh * 0.6; i++) {
+              c.fillStyle = `rgba(${rnd() < 0.5 ? "255,250,220" : "90,56,10"},${0.05 + rnd() * 0.08})`;
+              c.fillRect(bx, by + rnd() * bh, bw, 0.6);
+            }
+            c.restore();
+            g.rrect(bx + 0.5, by + 0.5, bw - 1, bh - 1, r - 0.5, null, g.lin(0, by, 0, by + bh, ["rgba(255,255,240,0.8)", "rgba(110,70,16,0.8)"], c), 1, c);
+            for (const sx of [bx + si, bx + bw - si]) {
+              const sy = by + bh / 2, k = sr / 3.4;
+              g.circle(sx, sy, sr, g.rad(sx - k, sy - k, 0, sr, ["#fff6d0", "#c8962e", "#6a4210"], c), "rgba(70,40,6,0.9)", 0.7, c);
+              c.strokeStyle = "rgba(70,40,6,0.9)";
+              c.lineWidth = 0.9 * k;
+              c.beginPath();
+              c.moveTo(sx - 2.2 * k, sy + 1.2 * k);
+              c.lineTo(sx + 2.2 * k, sy - 1.2 * k);
+              c.stroke();
+            }
+          };
+          games.forEach((d, i) => {
+            const n = o.name(i);
+            brass(n.x - px, n.y - py, n.w, n.h);
+          });
+          brass(plate.x - px, plate.y - py, plate.w, plate.h);
+        });
+      },
+      burst(x, y, n, sp) {
+        for (let i = 0; i < n; i++) {
+          const a = Math.random() * Math.PI * 2, v = sp * (0.35 + Math.random() * 0.65);
+          this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.4, life: 40 + Math.random() * 40, age: 0, s: 6 + Math.random() * 12, spin: Math.random() * 6 });
+        }
+      },
+      update(inp) {
+        this.t++;
+        for (const p of this.parts) (p.age++), (p.x += p.vx), (p.y += p.vy), (p.vx *= 0.95), (p.vy = p.vy * 0.95 + 0.03);
+        this.parts = this.parts.filter((p) => p.age < p.life);
+        if (cheer.length) {
+          if (this.t === 1) this.pick();
+          const ct = ++this.ct, o = this.geo(), B = this.big(o);
+          if (ct === 2) this.burst(o.W / 2, o.H / 2 - 8, 40, 7);
+          // sparkles drifting off the medal while it's big
+          if (ct < FLY && ct % 3 === 0) {
+            const a = Math.random() * Math.PI * 2, r = B * (0.45 + Math.random() * 0.25);
+            this.parts.push({ x: o.W / 2 + Math.cos(a) * r, y: o.H / 2 - 8 + Math.sin(a) * r, vx: Math.cos(a) * 0.5, vy: Math.sin(a) * 0.5 - 0.2, life: 50, age: 0, s: 5 + Math.random() * 10, spin: 3 });
+          }
+          // and a trail behind it on its way
+          if (ct >= FLY && ct < LAND) {
+            const q = this.flight(o);
+            this.parts.push({ x: q.x + (Math.random() - 0.5) * q.s * 0.6, y: q.y + (Math.random() - 0.5) * q.s * 0.6, vx: 0, vy: 0.2, life: 30, age: 0, s: 4 + Math.random() * 8, spin: 4 });
+          }
+          if (ct === LAND) {
+            const p = o.at(this.gi, this.ki);
+            this.burst(p.x, p.y, 26, 4);
+            Retro.sound.sfx("clink");
+          }
+          if (BUTTONS_PRESSED(inp)) this.next();
+          return;
+        }
+        const rows = Math.ceil(games.length / 2), cols = 2 * K.length;
+        let r = this.gi === -1 ? rows : Math.floor(this.gi / 2), c = (this.gi % 2) * K.length + this.ki;
+        const was = r * 100 + c;
+        if (inp.pressed.left && r < rows) c = (c + cols - 1) % cols;
+        if (inp.pressed.right && r < rows) c = (c + 1) % cols;
+        const last = play() ? rows : rows - 1;
+        if (inp.pressed.up) r = r === 0 ? last : r - 1;
+        if (inp.pressed.down) r = r >= last ? 0 : r + 1;
+        if (r * 100 + c !== was) {
+          Retro.sound.sfx("move");
+          if (r === rows) this.gi = -1;
+          else (this.gi = Math.min(games.length - 1, r * 2 + Math.floor(c / K.length))), (this.ki = c % K.length);
+        }
+        if ((inp.pressed.a || inp.pressed.start) && this.gi === -1) this.openPlay();
+        else if (inp.pressed.b || inp.pressed.select) this.close();
+      },
+      // the medal's size when shown big
+      big(o) {
+        return Math.min(150, o.H * 0.42);
+      },
+      // where the medal is on its way to its place, and how big
+      flight(o) {
+        const B = this.big(o), p = o.at(this.gi, this.ki), x0 = o.W / 2, y0 = o.H / 2 - 8;
+        const k = ease(Math.min(1, Math.max(0, (this.ct - FLY) / (LAND - FLY))));
+        // along a curve, rising a little before it drops into place
+        const cx = (x0 + p.x) / 2, cy = Math.min(y0, p.y) - 60;
+        const x = (1 - k) * (1 - k) * x0 + 2 * (1 - k) * k * cx + k * k * p.x;
+        const y = (1 - k) * (1 - k) * y0 + 2 * (1 - k) * k * cy + k * k * p.y;
+        return { x, y, s: B + (o.M - B) * k, k };
+      },
+      openPlay() {
+        Retro.sound.sfx("select");
+        try {
+          AndroidGames.show();
+        } catch (e) {}
+      },
+      tap(x, y) {
+        if (cheer.length) return this.next(), true;
+        const o = this.geo(), hit = (b) => b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+        if (hit(o.close)) return this.close(), true;
+        if (hit(o.btn)) return (this.gi = -1), this.openPlay(), true;
+        games.forEach((d, i) =>
+          K.forEach((k, j) => {
+            const p = o.at(i, j);
+            if (Math.abs(x - p.x) < o.step / 2 && Math.abs(y - p.y) < o.M / 2 + 8 && (this.gi !== i || this.ki !== j)) {
+              this.gi = i;
+              this.ki = j;
+              Retro.sound.sfx("move");
+            }
+          })
+        );
+        return true;
+      },
+      draw() {
+        const o = this.geo(), { W, H, PW, PH, px, py } = o, t = this.t, have = Retro.achieved();
+        const a = Math.min(1, t / 10), ct = this.ct;
+        // the ones being celebrated aren't in the case until they land
+        const away = {};
+        cheer.forEach((k, i) => (i > this.ci || (i === this.ci && ct < LAND)) && (away[k] = 1));
+        g.rect(0, 0, W, H, `rgba(6,4,18,${0.8 * a})`);
+        ctx.save();
+        const k = 0.92 + 0.08 * (1 - Math.pow(1 - a, 3));
+        ctx.translate(W / 2, H / 2);
+        ctx.scale(k, k);
+        ctx.translate(-W / 2, -H / 2);
+        ctx.globalAlpha = a;
+        const box = this.drawCase(o);
+        ctx.drawImage(box, px - 20, py - 20, box.lw, box.lh);
+        const total = games.length * K.length, got = games.reduce((n, d) => n + K.filter((k) => have[d.id + "_" + k] && !away[d.id + "_" + k]).length, 0);
+        g.text("Logros", W / 2, py + 25, { max: PW - 200, size: 22, align: "center", color: g.lin(0, py + 14, 0, py + 36, GOLD), stroke: "#2a1004", strokeWidth: 5 });
+        // how many, at the left, and the close button at the right
+        g.rrect(px + 16, py + 12, 74, 24, 12, "rgba(20,8,2,0.55)", "rgba(255,210,90,0.55)", 1);
+        g.text(got + " / " + total, px + 53, py + 24.5, { size: 13, weight: 800, align: "center", color: "#ffe08a", shadow: false });
+        if (!cheer.length) {
+          const cl = o.close, cx = cl.x + cl.w / 2, cy = cl.y + cl.h / 2;
+          g.circle(cx, cy, 13, "rgba(20,8,2,0.55)", "rgba(255,210,90,0.55)", 1);
+          ctx.strokeStyle = "#ffe8b0";
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(cx - 4.5, cy - 4.5);
+          ctx.lineTo(cx + 4.5, cy + 4.5);
+          ctx.moveTo(cx + 4.5, cy - 4.5);
+          ctx.lineTo(cx - 4.5, cy + 4.5);
+          ctx.stroke();
+        }
+        // each game: its name on a plate and its five medals on the velvet
+        games.forEach((d, i) => {
+          // engraved in its plate
+          const n = o.name(i);
+          for (const [dy, col] of [[0.8, "rgba(255,250,225,0.7)"], [0, "#3a1c02"]])
+            g.text(d.title, n.x + n.w / 2, n.y + n.h / 2 + 0.5 + dy, { max: n.w - 26, size: 11, weight: 800, align: "center", color: col, shadow: false });
+          K.forEach((kk, j) => {
+            const key = d.id + "_" + kk, p = o.at(i, j), on = !!have[key], sel = !cheer.length && i === this.gi && j === this.ki;
+            if (away[key]) return;
+            const M = o.M * (sel ? 1.1 + 0.02 * Math.sin(t * 0.1) : 1);
+            const sh = shade(o.M);
+            ctx.drawImage(sh, p.x - sh.lw / 2 + 2, p.y - sh.lh / 2 + 4, sh.lw, sh.lh);
+            if (sel) {
+              g.circle(p.x, p.y, M / 2 + 7, g.rad(p.x, p.y, M / 2, M / 2 + 8, ["rgba(255,216,74,0.6)", "rgba(255,216,74,0)"]));
+              g.circle(p.x, p.y, M / 2 + 3.5, null, "#ffd84a", 2);
+            }
+            const img = medal(key, o.M, on);
+            if (img) ctx.drawImage(img, p.x - M / 2, p.y - M / 2, M, M);
+            else g.circle(p.x, p.y, M / 2, "#1a1e3a");
+            if (!on) {
+              // a small padlock: still to be earned
+              const lx = p.x + M / 2 - 6, ly = p.y + M / 2 - 6;
+              g.circle(lx, ly, 7, "#141626", "rgba(200,208,255,0.5)", 1);
+              ctx.strokeStyle = "#c8d0ff";
+              ctx.lineWidth = 1.4;
+              ctx.beginPath();
+              ctx.arc(lx, ly - 1.4, 2.2, Math.PI, 0);
+              ctx.stroke();
+              g.rrect(lx - 3.2, ly - 1.1, 6.4, 4.6, 1.1, "#c8d0ff");
+            }
+          });
+        });
+        // the one just set down glows for a while
+        if (cheer.length && ct >= LAND) {
+          const p = o.at(this.gi, this.ki), f = Math.max(0, 1 - (ct - LAND) / 50), pul = 0.5 + 0.5 * Math.sin(ct * 0.12);
+          g.circle(p.x, p.y, o.M * (0.8 + 1.4 * (1 - f)), null, `rgba(255,236,160,${0.9 * f})`, 3 * f + 0.5);
+          ctx.globalCompositeOperation = "lighter";
+          g.circle(p.x, p.y, o.M * 0.9, g.rad(p.x, p.y, 0, o.M * 0.9, [`rgba(255,230,140,${0.35 * pul + 0.6 * f})`, "rgba(255,190,60,0)"]));
+          ctx.globalCompositeOperation = "source-over";
+        }
+        // the one picked (or celebrated): its name and what it asks for, engraved
+        const sd = games[this.gi], sk = K[this.ki], pl = o.plate;
+        if (sd && this.gi >= 0 && (!cheer.length || ct >= LAND)) {
+          const v = { G: sd.title, n: { n5: 5, n10: 10, n15: 15 }[sk] || "" }, on = have[sd.id + "_" + sk];
+          const name = Retro.T(TROPHY_NAME[sk], v), desc = Retro.T(TROPHY_DESC[sk], v), cx = W / 2;
+          for (const [dy, col] of [[1, "rgba(255,250,225,0.7)"], [0, on ? "#3a1c02" : "#5a4630"]]) {
+            g.text(name, cx, pl.y + 15 + dy, { max: pl.w - 34, size: 14, weight: 800, align: "center", color: col, shadow: false });
+            g.text(desc, cx, pl.y + 32 + dy, { max: pl.w - 34, size: 11, weight: 700, align: "center", color: col === "#3a1c02" || col === "#5a4630" ? "#6a4416" : col, shadow: false });
+          }
+        }
+        if (o.btn && (!cheer.length || ct >= READY)) {
+          const b = o.btn, sel = this.gi === -1 || cheer.length;
+          const fade = cheer.length ? Math.min(1, (ct - READY) / 12) : 1;
+          ctx.globalAlpha = a * fade;
+          if (sel) g.rrect(b.x - 4, b.y - 4, b.w + 8, b.h + 8, b.h / 2 + 4, `rgba(255,216,74,${cheer.length ? 0.6 + 0.3 * Math.sin(ct * 0.1) : 0.9})`);
+          g.rrect(b.x, b.y + 3, b.w, b.h, b.h / 2, "rgba(0,0,0,0.4)");
+          g.rrect(b.x, b.y, b.w, b.h, b.h / 2, g.lin(0, b.y, 0, b.y + b.h, ["#3ad07a", "#159a4e"]), "#0c5a2c", 1.2);
+          g.text(cheer.length ? "Seguir jugando" : "Ver en Google Play Juegos", b.x + b.w / 2, b.y + b.h / 2 + 1, { max: b.w - 20, size: 13, weight: 700, align: "center", color: "#fff", shadow: false });
+          ctx.globalAlpha = a;
+        }
+        ctx.restore();
+        ctx.globalAlpha = 1;
+        if (cheer.length) this.drawCheer(o);
+        // the sparkles, over everything
+        const sp = sparkle();
+        ctx.globalCompositeOperation = "lighter";
+        for (const p of this.parts) {
+          const f = 1 - p.age / p.life, s = p.s * (0.4 + 0.6 * f) * (0.75 + 0.25 * Math.sin(p.age * 0.4 + p.spin));
+          ctx.globalAlpha = Math.min(1, f * 1.6);
+          ctx.drawImage(sp, p.x - s / 2, p.y - s / 2, s, s);
+        }
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 1;
+      },
+      // the medal big in the middle, over rays and a glow, with the news
+      // above and its name below; then on its way to the case
+      drawCheer(o) {
+        const { W, H } = o, ct = this.ct, B = this.big(o), x0 = W / 2, y0 = H / 2 - 8;
+        if (ct >= LAND) return;
+        const key = cheer[this.ci], fl = this.flight(o), out = fl.k;
+        // the room darkened behind it, less as it flies off
+        ctx.fillStyle = `rgba(4,2,12,${0.62 * (1 - out)})`;
+        ctx.fillRect(0, 0, W, H);
+        const pop = Math.min(1, ct / POP), s = ct < FLY ? B * back(pop) : fl.s, x = ct < FLY ? x0 : fl.x, y = ct < FLY ? y0 + Math.sin(ct * 0.05) * 3 : fl.y;
+        const glow = (1 - out) * pop;
+        // the rays, turning slowly
+        if (glow > 0) {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.translate(x0, y0);
+          ctx.rotate(ct * 0.008);
+          const R = B * 1.9;
+          ctx.fillStyle = g.rad(0, 0, B * 0.2, R, [`rgba(255,230,150,${0.26 * glow})`, `rgba(255,190,70,${0.08 * glow})`, "rgba(255,160,40,0)"]);
+          ctx.beginPath();
+          for (let i = 0; i < 14; i++) {
+            const a0 = (i / 14) * Math.PI * 2, w = 0.09 + 0.05 * (i % 2);
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, R * (i % 2 ? 0.8 : 1), a0 - w, a0 + w);
+            ctx.closePath();
+          }
+          ctx.fill();
+          ctx.rotate(-ct * 0.02);
+          ctx.fillStyle = g.rad(0, 0, 0, B * 0.95, [`rgba(255,240,190,${0.55 * glow})`, `rgba(255,200,90,${0.2 * glow})`, "rgba(255,170,40,0)"]);
+          ctx.fillRect(-B, -B, B * 2, B * 2);
+          ctx.restore();
+        }
+        // the flash it comes in with
+        if (ct < 14) {
+          ctx.fillStyle = `rgba(255,250,230,${0.55 * (1 - ct / 14)})`;
+          ctx.fillRect(0, 0, W, H);
+        }
+        // the medal, with its shadow
+        const img = medal(key, Math.round(B), true);
+        if (img) {
+          ctx.save();
+          ctx.shadowColor = "rgba(0,0,0,0.55)";
+          ctx.shadowBlur = 16 * Retro.scale;
+          ctx.shadowOffsetY = 6 * Retro.scale;
+          ctx.drawImage(img, x - s / 2, y - s / 2, s, s);
+          ctx.restore();
+          // a gleam sweeping over it now and then
+          const sw = ((ct + 30) % 90) / 90;
+          if (glow > 0 && sw < 0.4) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(x, y, s / 2 - 2, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.globalCompositeOperation = "lighter";
+            const gx = x - s + (sw / 0.4) * s * 2;
+            ctx.fillStyle = g.lin(gx - 20, y - s / 2, gx + 20, y + s / 2, ["rgba(255,255,255,0)", `rgba(255,255,240,${0.45 * glow})`, "rgba(255,255,255,0)"]);
+            ctx.fillRect(x - s / 2, y - s / 2, s, s);
+            ctx.restore();
+          }
+        }
+        // the news and the medal's name
+        if (glow > 0) {
+          const [id, k] = key.split("_"), d = games.find((e) => e.id === id) || {};
+          const v = { G: d.title, n: { n5: 5, n10: 10, n15: 15 }[k] || "" };
+          const ty = Math.min(1, ct / 18);
+          ctx.globalAlpha = Math.pow(1 - out, 4) * pop * ty;
+          g.text("¡Logro desbloqueado!", W / 2, y0 - B / 2 - 24 + (1 - ty) * 10, { max: W - 40, size: 26, align: "center", color: g.lin(0, y0 - B / 2 - 38, 0, y0 - B / 2 - 10, GOLD), stroke: "#2a1004", strokeWidth: 6 });
+          g.text(Retro.T(TROPHY_NAME[k], v), W / 2, y0 + B / 2 + 26 - (1 - ty) * 10, { max: W - 40, size: 18, weight: 800, align: "center", color: "#fff6dc", stroke: "rgba(10,6,30,0.9)", strokeWidth: 5 });
+          ctx.globalAlpha = 1;
+        }
+      },
+    };
+    const BUTTONS_PRESSED = (inp) => ["a", "b", "start", "select"].some((k) => inp.pressed[k]);
+    Retro.overlay = tr;
   };
 
   Retro.menu = menu;

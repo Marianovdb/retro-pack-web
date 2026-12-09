@@ -1266,6 +1266,16 @@
     skid: [{ n: 1, d: 0.25, v: 0.15, f: 6000, hp: 1 }],
     fuel: [{ w: "p25", f: 660, d: 0.06, v: 0.2 }, { w: "p25", f: 880, d: 0.06, v: 0.2, t: 0.06 }, { w: "p25", f: 1320, d: 0.12, v: 0.2, t: 0.12 }],
     life: [659, 784, 1319, 1047, 1175, 1568].map((f, i) => ({ w: "p25", f, d: 0.09, v: 0.2, t: i * 0.08 })),
+    // an achievement earned (the trophy room's celebration): a bright run up
+    // to a held major chord, a deep drum under it and bells sparkling on top
+    trophy: [[523, 0, 0.07], [659, 0.07, 0.07], [784, 0.14, 0.07], [1047, 0.21, 0.07], [1319, 0.28, 0.07], [1568, 0.35, 0.07], [2093, 0.42, 1.1]]
+      .map(([f, t, d]) => ({ w: "p25", f, d, v: 0.2, t }))
+      .concat([[1047, 0.42], [1319, 0.42], [1568, 0.42]].map(([f, t]) => ({ w: "p50", f, d: 1.1, v: 0.07, t })))
+      .concat([[131, 0, 0.3], [262, 0.42, 1.2]].map(([f, t, d]) => ({ w: "tri", f, d, v: 0.45, t })))
+      .concat([{ n: 1, d: 0.5, v: 0.22, f: 400, f2: 60, t: 0.42 }])
+      .concat([3136, 4186, 3520, 4699, 3951, 5274].map((f, i) => ({ w: "p12", f, d: 0.1, v: 0.06, t: 0.55 + i * 0.09 }))),
+    // the medal set down in its place in the case
+    clink: [{ w: "p12", f: 2637, d: 0.18, v: 0.13 }, { w: "p12", f: 3951, d: 0.32, v: 0.09, t: 0.03 }, { w: "tri", f: 196, f2: 98, d: 0.14, v: 0.4 }, { n: 1, d: 0.05, v: 0.16, f: 7000 }],
     // a level won: a quick run up, two short calls and a long bright chord,
     // over a marching bass and a sparkle at the end
     clear: [[392, 0, 0.08], [523, 0.09, 0.08], [659, 0.18, 0.08], [784, 0.27, 0.18], [659, 0.5, 0.1], [784, 0.62, 0.1], [1047, 0.74, 0.8]]
@@ -1485,7 +1495,7 @@
     if (t.closest && (t.closest("[data-act]") || t.closest("#opts") || t.closest("#langs"))) return;
     let p = pointers.get(e.pointerId);
     if (e.type === "pointerdown") {
-      const kind = controlsEl.classList.contains("hidden") || inIntro || inOver ? null : ownerAt(e.clientX, e.clientY, t);
+      const kind = controlsEl.classList.contains("hidden") || inIntro || inOver || document.body.classList.contains("cheer") ? null : ownerAt(e.clientX, e.clientY, t);
       if (!kind) {
         // Taps on the game area (used by menus)
         const on = Retro.overlay || scene;
@@ -1668,6 +1678,10 @@
       // (SELLING false: the phone stays complete, the purchase switched off)
       full: () => !Retro.DEMO && (state === "full" || (!!A && !SELLING)),
       price: () => ask("price", ""),
+      // the price without the offer while there's one (the launch sale), or ""
+      fullPrice: () => ask("fullPrice", ""),
+      // and how much it takes off, in percent
+      discount: () => ask("off", 0),
       buy: () => (A ? A.buy() : setTimeout(() => window.onAndroidBuy("unavailable"))),
       restore: () => A && A.restore(),
       on: (fn) => fns.push(fn),
@@ -1749,6 +1763,7 @@
         }));
       }
       else if (act === "options") return openOptions();
+      else if (act === "trophies") return !Retro.overlay && !Retro.optionsOpen() && Retro.openTrophies();
       else if (act === "close-options") return closeOptions();
       else if (act === "langs") return openLangs(false);
       else if (act === "close-langs") return closeLangs();
@@ -1977,6 +1992,9 @@
       if (this.runner.freeStop(n, this.st.score)) return true;
       if (n % this.def.levels !== 0) return false;
       if (this.on) {
+        // a whole lap of hardcore in one run: its achievement
+        store.set(this.def.id + ".hclap", true);
+        Retro.achievements();
         this.cel = { t: 0, lap: Math.floor(n / this.def.levels) + 2 };
         Sound.sfx("life");
         return false;
@@ -2045,6 +2063,14 @@
       this.isGame = true;
       this.start();
     }
+    // a level won (its "clear" fanfare): the achievements it gives come out
+    // now, over the celebration, and not over the next level
+    cleared() {
+      this.won = true;
+      const L = this.def.levels, n = this.level, hc = this.hc && this.hc.on;
+      if (this.opts.daily || !L) return Retro.achievements();
+      Retro.achievements({ id: this.def.id, lvl: hc ? 0 : Math.min(n + 1, L), win: !hc && n >= L, hc: hc && n % L === 0 });
+    }
     destroyGame() {
       if (this.game && this.game.destroy) this.game.destroy();
     }
@@ -2082,6 +2108,7 @@
           // a level won: the music stops (as when you lose) for the fanfare,
           // and comes back when the next level starts
           if (window.retroLog) retroLog.sfx(n);
+          if (n === "clear" && this.mode === "play") this.cleared();
           if (n === "clear" && this.started && this.mode === "play") {
             this.hush = true;
             Sound.stopMusic();
@@ -2095,12 +2122,14 @@
         // level select, and a retry after game over resumes from it
         reached: (n) => {
           if (window.retroLog) retroLog.level(n);
+          this.won = false;
           // a level the free version doesn't have (bought and refunded since
           // it was picked, say): it ends before it's played
           if (this.freeStop(n - 1)) return;
           this.level = n;
           // (the challenge's level doesn't open the levels up to it)
           if (n > Retro.progress(this.def.id) && !this.opts.daily) store.set("lvl." + this.def.id, n);
+          Retro.achievements();
           // the next level's sprites, made bit by bit while this one is played
           if (this.def.art) Retro.warm(this.def.art, n + 1);
           if (this.hc) this.hc.reached(n);
@@ -2121,6 +2150,7 @@
       this.hc = null;
       this.persist = null;
       this.hush = false;
+      this.won = false;
       this.started = false;
       // a hardcore run left mid-level: read (and wiped, it's used once)
       const snapKey = this.def.id + ".hcsnap";
@@ -2191,8 +2221,11 @@
       if (this.mode === "over") return true;
       // the next level waits, open, for when the full version is bought
       if (n < this.def.levels && n + 1 > Retro.progress(this.def.id)) store.set("lvl." + this.def.id, n + 1);
+      Retro.achievements();
       if (score === undefined) try { score = (this.game._peek && this.game._peek().st.score) || 0; } catch (e) { score = 0; }
-      this.end("free", score || 0);
+      // its medal first (the level 5 one), and the end of the free levels
+      // once the trophy room closes
+      if (!Retro.cheerFirst(() => this.mode !== "over" && this.end("free", score || 0))) this.end("free", score || 0);
       return true;
     }
     // all the levels cleared: the run ends with the big celebration, which
@@ -2202,6 +2235,7 @@
       const key = this.def.id + ".hardcore";
       this.first = !store.get(key, false);
       store.set(key, true);
+      Retro.achievements();
       this.end("win", score);
     }
     // the end of a run: sad (no record), record, or win
@@ -3099,6 +3133,118 @@
     },
   };
 
+  // ---------------------------------------------------------------- Play Games
+  // The Android app with Google Play Games (Games.java): the achievements,
+  // from what the store already says (levels 5, 10 and 15 passed, the game
+  // won, a whole hardcore lap), and the progress kept in the player's account.
+  // Without Play Games (or on the web) they are only kept on the phone, for
+  // the trophy room (web/menu.js); with the cheat on, nothing.
+  // Play Games shows each one as a banner at the top of the screen: so it
+  // never covers a level being played, they wait while one is (and go out
+  // when the level is won, or on the pause, the game over or the menu).
+  // hint: what the level just won is about to give (the next level, the
+  // game won, a hardcore lap), before the game gets there.
+  const playGames = () => window.AndroidGames && AndroidGames.signedIn();
+  const sent = {};
+  let held = false;
+  // the achievements still to be celebrated, and from which frame on
+  const cheers = [];
+  let cheersAt = 0;
+  const playing = () => !!(scene && scene.isGame && scene.mode === "play" && !scene.won && !scene.inIntro());
+  // The achievements: n5, n10, n15 (those levels passed), win (the game
+  // won), hc (a whole hardcore lap). The ones earned are kept in "logros"
+  // ({ "supernova_n5": 1, … }), also on the web, and stay when the progress
+  // is reset (Play Games keeps them too: they can't be taken back).
+  // the medals waiting to be shown, right now; then "after" (false when
+  // there were none)
+  Retro.cheerFirst = (after) => {
+    if (!cheers.length || Retro.overlay || !Retro.openTrophies) return false;
+    Retro.openTrophies({ cheer: cheers.splice(0), after });
+    return true;
+  };
+  Retro.ACHIEVEMENTS = ["n5", "n10", "n15", "win", "hc"];
+  Retro.achieved = () => store.get("logros", null) || {};
+  Retro.achievements = (hint) => {
+    if (Retro.cheat()) return;
+    const have = { ...Retro.achieved() }, news = [];
+    let fresh = false;
+    for (const d of Retro.games) {
+      if (!d.levels) continue;
+      const h = hint && hint.id === d.id ? hint : {};
+      const lvl = Math.max(Retro.progress(d.id), h.lvl || 0), got = [];
+      for (const n of [5, 10, 15]) if (lvl > n) got.push("n" + n);
+      if (h.win || store.get(d.id + ".hardcore", false)) got.push("win");
+      if (h.hc || store.get(d.id + ".hclap", false)) got.push("hc");
+      for (const k of got) if (!have[d.id + "_" + k]) (have[d.id + "_" + k] = 1), (fresh = true), news.push(d.id + "_" + k);
+    }
+    if (fresh) store.set("logros", have);
+    // earned while playing: the trophy room opens with them (the game waits
+    // under it), once the level's fanfare is over (the ending's, a won game)
+    if (news.length && scene && scene.isGame && Retro.openTrophies) {
+      cheers.push(...news);
+      // its medals and the case's velvet, ready by then
+      if (Retro.trophyPrep) Retro.trophyPrep();
+      cheersAt = Retro.frame + (hint && (hint.win || hint.hc) ? 300 : 110);
+    }
+    if (!playGames()) return;
+    if (!hint && playing()) return void (held = true);
+    held = false;
+    for (const key in have) {
+      if (sent[key]) continue;
+      sent[key] = true;
+      try {
+        AndroidGames.unlock(key);
+      } catch (e) {}
+    }
+  };
+  // the progress in the cloud and the one on the phone: the best of each
+  // key (the highest level and record, the game won, the longest streak);
+  // what the phone doesn't have, from the cloud; the rest, as on the phone
+  const better = (k, mine, theirs) => {
+    if (mine === undefined) return theirs;
+    let a, b;
+    try {
+      a = JSON.parse(mine);
+      b = JSON.parse(theirs);
+    } catch (e) {
+      return mine;
+    }
+    if (/^(lvl|hi)\./.test(k)) return typeof a === "number" && typeof b === "number" && b > a ? theirs : mine;
+    if (/\.(hardcore|hclap)$/.test(k)) return b === true && a !== true ? theirs : mine;
+    if (k === "logros" && b && typeof b === "object") return JSON.stringify({ ...b, ...(a && typeof a === "object" ? a : {}) });
+    if (k === "daily" && b && typeof b === "object") {
+      const o = !a || typeof a !== "object" || (b.last || 0) > (a.last || 0) ? { ...b } : { ...a };
+      o.best = Math.max((a && a.best) || 0, b.best || 0);
+      return JSON.stringify(o);
+    }
+    return mine;
+  };
+  window.onPlayGamesLoad = () => {
+    if (!playGames()) return;
+    try {
+      const j = AndroidGames.take();
+      if (j) {
+        const cloud = JSON.parse(j);
+        let n = 0;
+        for (const k in cloud) {
+          if (typeof cloud[k] !== "string") continue;
+          const v = better(k, mem[k], cloud[k]);
+          if (v !== mem[k]) {
+            store.set(k, JSON.parse(v));
+            n++;
+          }
+        }
+        if (window.retroLog) retroLog(`play games: progreso de la nube, ${n} datos tomados`);
+        AndroidGames.merged();
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    Retro.achievements();
+  };
+  // (when Play Games answered before the page was ready)
+  window.addEventListener("load", () => window.onPlayGamesLoad());
+
   // Cheat (typed on the pause screen, full version only): up down up down up left right.
   // Off -> on unlocks every level of every game; on -> off locks them again.
   const CHEAT = ["up", "down", "up", "down", "up", "left", "right"];
@@ -3130,6 +3276,8 @@
     if (Retro.optionsOpen() || Retro.dndOpen()) {}
     else if (Retro.overlay) Retro.overlay.update(input);
     else if (scene) scene.update(input);
+    if (held && !playing()) Retro.achievements();
+    if (cheers.length && Retro.frame >= cheersAt && !Retro.overlay && !Retro.optionsOpen() && !Retro.dndOpen() && !inIntro) Retro.openTrophies({ cheer: cheers.splice(0) });
     const iv = !!(scene && scene.isGame && scene.inIntro()), ov = !!(scene && scene.isGame && scene.mode === "over");
     if (iv !== inIntro) {
       document.body.classList.toggle("in-intro", (inIntro = iv));
